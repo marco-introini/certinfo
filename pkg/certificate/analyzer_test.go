@@ -4,10 +4,30 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func TestCertificateInfoStatus(t *testing.T) {
+	tests := []struct {
+		name     string
+		notAfter time.Time
+		expected string
+	}{
+		{name: "valid", notAfter: time.Now().Add(90 * 24 * time.Hour), expected: "valid"},
+		{name: "expiring soon", notAfter: time.Now().Add(7 * 24 * time.Hour), expected: "expiring soon"},
+		{name: "expired", notAfter: time.Now().Add(-48 * time.Hour), expected: "expired"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cert := &CertificateInfo{NotAfter: tt.notAfter}
+			assert.Equal(t, tt.expected, cert.Status())
+		})
+	}
+}
 
 func TestSummarizeDirectory(t *testing.T) {
 	dirPath := filepath.Join("..", "..", "test_certs", "traditional", "rsa")

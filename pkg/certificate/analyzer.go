@@ -29,6 +29,10 @@ type CertificateSummary struct {
 	PQCTypes      []string
 }
 
+func (c *CertificateInfo) Status() string {
+	return getCertStatus(c.NotAfter)
+}
+
 func SummarizeDirectory(dirPath string) ([]CertificateSummary, error) {
 	entries, err := os.ReadDir(dirPath)
 	if err != nil {

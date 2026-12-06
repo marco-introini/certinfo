@@ -1,4 +1,4 @@
-.PHONY: test build release-snapshot release clean create-test-certificates
+.PHONY: test build build-gui run-gui release-snapshot release clean create-test-certificates
 
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 COMMIT ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
@@ -14,6 +14,12 @@ test-cover:
 build:
 	go build -ldflags "$(LDFLAGS)" -o certinfo .
 
+build-gui:
+	go build -o certinfo-gui ./cmd/certinfo-gui
+
+run-gui:
+	go run ./cmd/certinfo-gui
+
 release-snapshot:
 	goreleaser release --snapshot --skip=publish
 
@@ -27,4 +33,4 @@ create-test-certificates:
 	
 clean:
 	rm -rf dist/
-	rm certinfo
+	rm -f certinfo certinfo-gui

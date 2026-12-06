@@ -14,6 +14,16 @@ go build -o certinfo .
 go install .
 ```
 
+### Build Desktop GUI
+```bash
+go build -o certinfo-gui ./cmd/certinfo-gui
+```
+
+### Run Desktop GUI
+```bash
+go run ./cmd/certinfo-gui
+```
+
 ### Run Locally
 ```bash
 go run . <command> <args>
@@ -104,6 +114,8 @@ go test -v ./pkg/certificate/parser_test.go ./pkg/certificate/parser.go
 - Tests in `<file>_test.go` alongside implementation
 - Package structure:
   - `cmd/` - CLI command handlers (Cobra): root, cert, dir, key, keydir, p12, match, pubkey, verify, version, jks
+  - `cmd/certinfo-gui/` - Desktop application entry point
+  - `internal/gui/` - Fyne desktop views for certificate inspection and directory scanning
   - `pkg/certificate/` - Certificate parsing (parser.go), analysis (analyzer.go) and chain verification (verify.go)
   - `pkg/privatekey/` - Private key parsing (parser.go) and certificate matching (match.go)
   - `pkg/pkcs12/` - PKCS#12 file parsing (parser.go)
@@ -144,9 +156,9 @@ Prioritize standard library and golang.org/x/ packages for system and terminal h
 
 - **Language**: Go 1.26
 - **Module**: `github.com/marco-introini/certinfo`
-- **Dependencies**: `github.com/spf13/cobra` for CLI, `software.sslmate.com/src/go-pkcs12` for PKCS#12, `github.com/pavlo-v-chernykh/keystore-go/v4` for JKS
-- **Purpose**: CLI tool to analyze X.509 certificates, private keys, PKCS#12 and JKS keystores
-- **Features**: Parse RSA, ECDSA, Ed25519, Ed448, PQC keys; support PEM/DER formats; directory scanning; certificate/key matching; chain verification with CRL/OCSP; table, JSON and CSV output
+- **Dependencies**: `github.com/spf13/cobra` for CLI, `fyne.io/fyne/v2` for the desktop GUI, `software.sslmate.com/src/go-pkcs12` for PKCS#12, `github.com/pavlo-v-chernykh/keystore-go/v4` for JKS
+- **Purpose**: CLI tool and desktop GUI to analyze X.509 certificates, private keys, PKCS#12 and JKS keystores
+- **Features**: Parse RSA, ECDSA, Ed25519, Ed448, PQC keys; support PEM/DER formats; directory scanning; certificate/key matching; chain verification with CRL/OCSP; table, JSON and CSV output; Fyne GUI preview for certificate inspection and directory scanning
 
 ## Package Structure
 
@@ -157,6 +169,8 @@ Prioritize standard library and golang.org/x/ packages for system and terminal h
   - `dir.go` - Directory certificate scanning
   - `key.go` - Private key analysis
   - `keydir.go` - Directory private key scanning
+- `cmd/certinfo-gui/` - Desktop application entry point
+- `internal/gui/` - Fyne desktop views and tests
 - `pkg/certificate/` - Certificate parsing and analysis
   - `parser.go` - X.509 certificate parsing
   - `analyzer.go` - Certificate analysis (expiration, status)

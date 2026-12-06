@@ -2,6 +2,7 @@
 .idea/
 .ai/
 certinfo
+/certinfo-gui
 
 # Added by goreleaser init:
 dist/

@@ -23,6 +23,7 @@ A CLI tool to analyze X.509 certificates and private keys (RSA, ECDSA, Ed25519, 
 - Post-Quantum Cryptography (PQC) support
 - Extended Key Usage (EKU), Key Usage, SKI, AKI and certificate policies display
 - Test suite with 100+ tests covering all functionality
+- Desktop GUI preview for certificate inspection and directory scanning
 
 ## Supported Formats
 
@@ -516,6 +517,32 @@ openssl pkcs12 -export -legacy -out bundle.p12 -inkey key.pem -in cert.pem
 ```bash
 go build -o certinfo ./main.go
 ```
+
+## Desktop GUI (Preview)
+
+The Fyne desktop application currently supports the first GUI workflows:
+
+- Open and inspect a PEM or DER certificate with all details exposed by the parser
+- Scan a directory, optionally including subdirectories
+- Filter certificates by filename, common name, issuer and status
+- Select a result to open the corresponding certificate details
+
+Private keys, certificate/key matching, chain verification, PKCS#12 and JKS are not yet included in the GUI preview. The CLI provides the complete set of features and remains a separate executable.
+
+### Run the GUI
+
+```bash
+make run-gui
+```
+
+Or build and launch the desktop executable:
+
+```bash
+make build-gui
+./certinfo-gui
+```
+
+The GUI requires CGO and the platform graphics prerequisites described in the [Fyne getting started documentation](https://docs.fyne.io/started/). These requirements do not affect builds of the standalone CLI.
 
 ## Testing
 
