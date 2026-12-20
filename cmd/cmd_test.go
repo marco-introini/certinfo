@@ -330,3 +330,24 @@ func TestDirCommandEmptyDirectory(t *testing.T) {
 	assert.Equal(t, 0, exitCode)
 	assert.Contains(t, stdout, "FILENAME")
 }
+
+func TestCommandErrors_WrittenOnlyToStderr(t *testing.T) {
+	tests := []struct {
+		name        string
+		args        []string
+		errContains string
+	}{
+		{"unknown command", []string{"nosuchcmd"}, `unknown command "nosuchcmd"`},
+		{"invalid format", []string{"-f", "xml", "cert", getTestCertPath("chain/server.crt")}, `invalid format "xml"`},
+		{"csv on cert", []string{"-f", "csv", "cert", getTestCertPath("chain/server.crt")}, `format "csv" is not supported by the cert command`},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			stdout, stderr, exitCode := runCertinfo(tt.args...)
+			assert.Equal(t, 1, exitCode)
+			assert.Empty(t, stdout)
+			assert.Equal(t, 1, strings.Count(stderr, tt.errContains), "error must be printed exactly once: %s", stderr)
+		})
+	}
+}

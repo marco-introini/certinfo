@@ -58,7 +58,8 @@ Lista dei problemi emersi dalla revisione del 2026-12-19 e non ancora risolti.
   - i "Bits" di ML-DSA (44/65/87) sono nomi di parametri, non bit;
   - mappa OID duplicata in `detectPQCFromOID` e `detectPQCOIDFromError`;
   - verificare gli OID `2.16.840.1.101.3.4.3.29/30` indicati come FALCON (non sembrano assegnati da NIST).
-- [ ] `Execute()` stampa gli errori su stdout (`cmd/root.go`); i comandi usano `Run` + `os.Exit` invece di `RunE`, il che li rende difficili da testare.
+- [x] `Execute()` stampa gli errori su stdout, e due volte (`cmd/root.go`).
+- [ ] I comandi usano `Run` + `os.Exit` invece di `RunE`, il che li rende difficili da testare (refactoring, non un bug).
 - [ ] `cmd/cmd_test.go` lancia `go run .` per ogni caso (circa 5 s): valutare di eseguire i comandi Cobra in-process.
 - [ ] La scansione delle directory legge ogni file per intero in memoria: valutare un limite di dimensione o la lettura dei primi byte.
 - [ ] Mancano test per `pkg/publickey` (`pkg/jks` coperto).
