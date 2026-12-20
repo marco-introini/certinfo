@@ -42,9 +42,7 @@ const (
 const dateFormat = "2006-01-02 15:04:05"
 
 func init() {
-	if _, ok := os.LookupEnv("NO_COLOR"); !ok && os.Getenv("TERM") != "" {
-		ColorsEnabled = true
-	}
+	EnableColors()
 }
 
 func formatDate(t time.Time) string {

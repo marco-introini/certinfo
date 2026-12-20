@@ -45,7 +45,7 @@ Lista dei problemi emersi dalla revisione del 2026-12-19 e non ancora risolti.
 - [x] **11 – Tipo chiave Ed25519/Ed448 nei certificati** (`pkg/certificate/parser.go`, `getKeyBitsAndType`)
   - Manca `case ed25519.PublicKey`: il KeyType risulta `ed25519.PublicKey` con Bits 0. Ed448 non viene riconosciuto (si può usare l'OID dalla `SubjectPublicKeyInfo`).
 
-- [ ] **12 – Colori ANSI anche quando l'output va in una pipe o in un file** (`pkg/utils/output.go`, `init()`)
+- [x] **12 – Colori ANSI anche quando l'output va in una pipe o in un file** (`pkg/utils/output.go`, `init()`)
   - Si attivano se `TERM` è impostata senza verificare che stdout sia un TTY. Usare `EnableColors()` di `pkg/utils/colors.go`, che fa già il controllo giusto.
 
 ### 🟡 Minori / UX
