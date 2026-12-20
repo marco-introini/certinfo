@@ -53,11 +53,8 @@ Lista dei problemi emersi dalla revisione del 2026-12-19 e non ancora risolti.
 - [x] `--format` con valore non valido (es. `xml`) passa silenziosamente a `table`; `csv` sui comandi non di riepilogo è ignorato. Validare il valore in `PersistentPreRunE`. Il testo di aiuto in `cmd/root.go` non cita `csv`.
 - [x] `match` in modalità JSON termina con exit 0 anche se chiave e certificato non corrispondono (`cmd/match.go`).
 - [x] `promptPassword` mostra la password mentre la si digita: usare `term.ReadPassword` (`golang.org/x/term` è già tra le dipendenze). Togliere anche `\r` su Windows (`cmd/key.go`).
-- [ ] Euristica PQC fragile:
-  - cercare stringhe come `"ML-DSA-44"` nei byte DER/PEM non funziona davvero (i nomi non compaiono negli OID);
-  - i "Bits" di ML-DSA (44/65/87) sono nomi di parametri, non bit;
-  - mappa OID duplicata in `detectPQCFromOID` e `detectPQCOIDFromError`;
-  - verificare gli OID `2.16.840.1.101.3.4.3.29/30` indicati come FALCON (non sembrano assegnati da NIST).
+- [x] Euristica PQC fragile: OID SLH-DSA sfasati e OID 3.29/3.30 indicati come FALCON (sono SLH-DSA-SHAKE); chiavi SLH-DSA-SHA2-128s/128f/192s e SHAKE-256f non riconosciute; certificati SLH-DSA riconosciuti solo se il CN conteneva "SLH-DSA". Ora c'è una tabella unica di OID verificati in `pkg/pqc`.
+- [ ] **Da decidere:** significato di "Bits" per le chiavi PQC. Oggi ML-DSA-44 mostra 44, ML-KEM-768 mostra 768 (numeri del set di parametri), SLH-DSA mostra il livello di sicurezza (128/192/256) e i certificati PQC mostrano 0. I test esistenti codificano questa convenzione.
 - [x] `Execute()` stampa gli errori su stdout, e due volte (`cmd/root.go`).
 - [ ] I comandi usano `Run` + `os.Exit` invece di `RunE`, il che li rende difficili da testare (refactoring, non un bug).
 - [ ] `cmd/cmd_test.go` lancia `go run .` per ogni caso (circa 5 s): valutare di eseguire i comandi Cobra in-process.

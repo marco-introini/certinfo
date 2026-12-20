@@ -17,6 +17,7 @@ import (
 	"strings"
 
 	certpem "github.com/marco-introini/certinfo/pkg/pem"
+	"github.com/marco-introini/certinfo/pkg/pqc"
 )
 
 type KeyInfo struct {
@@ -103,48 +104,13 @@ func detectPQCFromText(data []byte) []string {
 }
 
 func detectPQCFromOID(oid string) string {
-	oidMap := map[string]string{
-		"2.16.840.1.101.3.4.3.17": "ML-DSA-44",
-		"2.16.840.1.101.3.4.3.18": "ML-DSA-65",
-		"2.16.840.1.101.3.4.3.19": "ML-DSA-87",
-		"2.16.840.1.101.3.4.4.1":  "ML-KEM-512",
-		"2.16.840.1.101.3.4.4.2":  "ML-KEM-768",
-		"2.16.840.1.101.3.4.4.3":  "ML-KEM-1024",
-		"2.16.840.1.101.3.4.3.23": "SLH-DSA-SHA2-128S",
-		"2.16.840.1.101.3.4.3.24": "SLH-DSA-SHA2-128F",
-		"2.16.840.1.101.3.4.3.25": "SLH-DSA-SHA2-192S",
-		"2.16.840.1.101.3.4.3.26": "SLH-DSA-SHA2-192F",
-		"2.16.840.1.101.3.4.3.27": "SLH-DSA-SHA2-256S",
-		"2.16.840.1.101.3.4.3.28": "SLH-DSA-SHA2-256F",
-		"2.16.840.1.101.3.4.3.29": "FALCON-512",
-		"2.16.840.1.101.3.4.3.30": "FALCON-1024",
-	}
-	return oidMap[oid]
+	alg, _ := pqc.FromOID(oid)
+	return alg.Name
 }
 
 func detectPQCOIDFromError(errMsg string) string {
-	oidMap := map[string]string{
-		"2.16.840.1.101.3.4.3.17": "ML-DSA-44",
-		"2.16.840.1.101.3.4.3.18": "ML-DSA-65",
-		"2.16.840.1.101.3.4.3.19": "ML-DSA-87",
-		"2.16.840.1.101.3.4.4.1":  "ML-KEM-512",
-		"2.16.840.1.101.3.4.4.2":  "ML-KEM-768",
-		"2.16.840.1.101.3.4.4.3":  "ML-KEM-1024",
-		"2.16.840.1.101.3.4.3.23": "SLH-DSA-SHA2-128S",
-		"2.16.840.1.101.3.4.3.24": "SLH-DSA-SHA2-128F",
-		"2.16.840.1.101.3.4.3.25": "SLH-DSA-SHA2-192S",
-		"2.16.840.1.101.3.4.3.26": "SLH-DSA-SHA2-192F",
-		"2.16.840.1.101.3.4.3.27": "SLH-DSA-SHA2-256S",
-		"2.16.840.1.101.3.4.3.28": "SLH-DSA-SHA2-256F",
-		"2.16.840.1.101.3.4.3.29": "FALCON-512",
-		"2.16.840.1.101.3.4.3.30": "FALCON-1024",
-	}
-	for oid, name := range oidMap {
-		if strings.Contains(errMsg, oid) {
-			return name
-		}
-	}
-	return ""
+	alg, _ := pqc.FromText(errMsg)
+	return alg.Name
 }
 
 func extractPKCS8AlgorithmOID(der []byte) string {
@@ -161,23 +127,29 @@ func extractPKCS8AlgorithmOID(der []byte) string {
 
 func getPQCBits(pqcType string) int {
 	bitMap := map[string]int{
-		"ML-DSA-44":         44,
-		"ML-DSA-65":         65,
-		"ML-DSA-87":         87,
-		"ML-KEM-512":        512,
-		"ML-KEM-768":        768,
-		"ML-KEM-1024":       1024,
-		"SLH-DSA-SHA2-128S": 128,
-		"SLH-DSA-SHA2-128F": 128,
-		"SLH-DSA-SHA2-192S": 192,
-		"SLH-DSA-SHA2-192F": 192,
-		"SLH-DSA-SHA2-256S": 256,
-		"SLH-DSA-SHA2-256F": 256,
-		"FALCON-512":        512,
-		"FALCON-1024":       1024,
-		"FN-DSA-128":        128,
-		"FN-DSA-192":        192,
-		"FN-DSA-256":        256,
+		"ML-DSA-44":          44,
+		"ML-DSA-65":          65,
+		"ML-DSA-87":          87,
+		"ML-KEM-512":         512,
+		"ML-KEM-768":         768,
+		"ML-KEM-1024":        1024,
+		"SLH-DSA-SHA2-128S":  128,
+		"SLH-DSA-SHA2-128F":  128,
+		"SLH-DSA-SHA2-192S":  192,
+		"SLH-DSA-SHA2-192F":  192,
+		"SLH-DSA-SHA2-256S":  256,
+		"SLH-DSA-SHA2-256F":  256,
+		"SLH-DSA-SHAKE-128S": 128,
+		"SLH-DSA-SHAKE-128F": 128,
+		"SLH-DSA-SHAKE-192S": 192,
+		"SLH-DSA-SHAKE-192F": 192,
+		"SLH-DSA-SHAKE-256S": 256,
+		"SLH-DSA-SHAKE-256F": 256,
+		"FALCON-512":         512,
+		"FALCON-1024":        1024,
+		"FN-DSA-128":         128,
+		"FN-DSA-192":         192,
+		"FN-DSA-256":         256,
 	}
 	return bitMap[pqcType]
 }

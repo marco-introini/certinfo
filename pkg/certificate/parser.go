@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/marco-introini/certinfo/pkg/pem"
+	"github.com/marco-introini/certinfo/pkg/pqc"
 )
 
 type CertificateInfo struct {
@@ -72,6 +73,9 @@ func getCertificateKeyBitsAndType(cert *x509.Certificate) (string, int) {
 			if alg, ok := unsupportedAlgorithmOIDs[oid]; ok {
 				return alg.name, alg.bits
 			}
+			if alg, ok := pqc.FromOID(oid); ok {
+				return alg.Family, 0
+			}
 			return oid, 0
 		}
 		return "Unknown", 0
@@ -94,6 +98,9 @@ func getSignatureAlgorithmName(cert *x509.Certificate) string {
 	oid := raw.SignatureAlgorithm.Algorithm.String()
 	if alg, ok := unsupportedAlgorithmOIDs[oid]; ok {
 		return alg.name
+	}
+	if alg, ok := pqc.FromOID(oid); ok {
+		return alg.Name
 	}
 	return oid
 }
@@ -264,64 +271,25 @@ func extKeyUsageToString(eku x509.ExtKeyUsage) string {
 }
 
 func parseCertificateData(data []byte, filePath string) (*CertificateInfo, error) {
-	var cert *x509.Certificate
-	var encoding string
-	var certBytes []byte
-
+	certBytes := data
+	encoding := "DER"
 	if pem.IsPEM(data) {
 		certBytes, _ = pem.FindBlock(data, pem.TypeCertificate)
 		if certBytes == nil {
 			return nil, fmt.Errorf("no certificate found in %s", filePath)
 		}
-		var err error
-		cert, err = x509.ParseCertificate(certBytes)
-		if err != nil {
-			return nil, err
-		}
 		encoding = "PEM"
-	} else {
-		certBytes = data
-		var err error
-		cert, err = x509.ParseCertificate(data)
-		if err != nil {
-			return nil, err
-		}
-		encoding = "DER"
+	}
+
+	cert, err := x509.ParseCertificate(certBytes)
+	if err != nil {
+		return nil, err
 	}
 
 	algoName := getSignatureAlgorithmName(cert)
 
 	isQuantumSafe := isPQCSignatureAlgorithmByName(algoName)
 	pqcTypes := getPQCTypesFromAlgorithmName(algoName)
-
-	if cert.SignatureAlgorithm == x509.UnknownSignatureAlgorithm {
-		certStr := string(certBytes)
-		if strings.Contains(certStr, "ML-DSA-44") {
-			pqcTypes = append(pqcTypes, "ML-DSA-44")
-		}
-		if strings.Contains(certStr, "ML-DSA-65") {
-			pqcTypes = append(pqcTypes, "ML-DSA-65")
-		}
-		if strings.Contains(certStr, "ML-DSA-87") {
-			pqcTypes = append(pqcTypes, "ML-DSA-87")
-		}
-		if strings.Contains(certStr, "ML-KEM-512") || strings.Contains(certStr, "MLKEM512") {
-			pqcTypes = append(pqcTypes, "ML-KEM-512")
-		}
-		if strings.Contains(certStr, "ML-KEM-768") || strings.Contains(certStr, "MLKEM768") {
-			pqcTypes = append(pqcTypes, "ML-KEM-768")
-		}
-		if strings.Contains(certStr, "ML-KEM-1024") || strings.Contains(certStr, "MLKEM1024") {
-			pqcTypes = append(pqcTypes, "ML-KEM-1024")
-		}
-		if strings.Contains(certStr, "SLH-DSA") {
-			pqcTypes = append(pqcTypes, "SLH-DSA")
-		}
-		if strings.Contains(certStr, "FN-DSA") {
-			pqcTypes = append(pqcTypes, "FN-DSA")
-		}
-		isQuantumSafe = len(pqcTypes) > 0
-	}
 
 	var extKeyUsageStrings []string
 	for _, eku := range cert.ExtKeyUsage {

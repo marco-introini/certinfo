@@ -27,6 +27,8 @@ func TestParseCertificate_KeyTypeAndAlgorithm(t *testing.T) {
 		{"traditional/ecdsa/server-ed448.crt", "Ed448", 448, "Ed448", false},
 		{"traditional/ecdsa/ca-ed448.crt", "Ed448", 448, "Ed448", false},
 		{"postquantum/standalone/ca-mldsa65.crt", "ML-DSA", 0, "ML-DSA-65", true},
+		{"postquantum/standalone/ca-slhdsa-sha2-128s.crt", "SLH-DSA", 0, "SLH-DSA-SHA2-128S", true},
+		{"postquantum/standalone/ca-slhdsa-shake-256f.crt", "SLH-DSA", 0, "SLH-DSA-SHAKE-256F", true},
 	}
 
 	for _, tt := range tests {

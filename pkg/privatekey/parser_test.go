@@ -487,10 +487,11 @@ func TestDetectPQCFromOID(t *testing.T) {
 		{"ML-KEM-512", "2.16.840.1.101.3.4.4.1", "ML-KEM-512"},
 		{"ML-KEM-768", "2.16.840.1.101.3.4.4.2", "ML-KEM-768"},
 		{"ML-KEM-1024", "2.16.840.1.101.3.4.4.3", "ML-KEM-1024"},
-		{"SLH-DSA-128S", "2.16.840.1.101.3.4.3.23", "SLH-DSA-SHA2-128S"},
-		{"SLH-DSA-128F", "2.16.840.1.101.3.4.3.24", "SLH-DSA-SHA2-128F"},
-		{"FALCON-512", "2.16.840.1.101.3.4.3.29", "FALCON-512"},
-		{"FALCON-1024", "2.16.840.1.101.3.4.3.30", "FALCON-1024"},
+		{"SLH-DSA-SHA2-128S", "2.16.840.1.101.3.4.3.20", "SLH-DSA-SHA2-128S"},
+		{"SLH-DSA-SHA2-128F", "2.16.840.1.101.3.4.3.21", "SLH-DSA-SHA2-128F"},
+		{"SLH-DSA-SHAKE-192F", "2.16.840.1.101.3.4.3.29", "SLH-DSA-SHAKE-192F"},
+		{"SLH-DSA-SHAKE-256S", "2.16.840.1.101.3.4.3.30", "SLH-DSA-SHAKE-256S"},
+		{"SLH-DSA-SHAKE-256F", "2.16.840.1.101.3.4.3.31", "SLH-DSA-SHAKE-256F"},
 		{"Unknown", "1.2.3.4.5", ""},
 	}
 
@@ -518,6 +519,8 @@ func TestGetPQCBits(t *testing.T) {
 		{"SLH-DSA-128F", "SLH-DSA-SHA2-128F", 128},
 		{"SLH-DSA-192S", "SLH-DSA-SHA2-192S", 192},
 		{"SLH-DSA-256F", "SLH-DSA-SHA2-256F", 256},
+		{"SLH-DSA-SHAKE-128F", "SLH-DSA-SHAKE-128F", 128},
+		{"SLH-DSA-SHAKE-256S", "SLH-DSA-SHAKE-256S", 256},
 		{"FALCON-512", "FALCON-512", 512},
 		{"FALCON-1024", "FALCON-1024", 1024},
 		{"FN-DSA-128", "FN-DSA-128", 128},
@@ -544,8 +547,8 @@ func TestDetectPQCOIDFromError(t *testing.T) {
 		{"ML-KEM-512 OID", "unknown oid 2.16.840.1.101.3.4.4.1", "ML-KEM-512"},
 		{"ML-KEM-768 OID", "error parsing 2.16.840.1.101.3.4.4.2", "ML-KEM-768"},
 		{"ML-KEM-1024 OID", "oid 2.16.840.1.101.3.4.4.3 not recognized", "ML-KEM-1024"},
-		{"SLH-DSA OID", "2.16.840.1.101.3.4.3.23", "SLH-DSA-SHA2-128S"},
-		{"FALCON OID", "2.16.840.1.101.3.4.3.29", "FALCON-512"},
+		{"SLH-DSA OID", "2.16.840.1.101.3.4.3.20", "SLH-DSA-SHA2-128S"},
+		{"SLH-DSA-SHAKE OID", "2.16.840.1.101.3.4.3.29", "SLH-DSA-SHAKE-192F"},
 		{"No OID", "plain RSA key", ""},
 	}
 
@@ -596,6 +599,26 @@ func TestSummarizeDirectoryRecursive_InvalidRoot(t *testing.T) {
 			summaries, err := SummarizeDirectoryRecursive(tt.path)
 			assert.Error(t, err)
 			assert.Nil(t, summaries)
+		})
+	}
+}
+
+func TestParsePrivateKey_SLHDSA(t *testing.T) {
+	tests := []struct {
+		keyPath string
+		bits    int
+	}{
+		{"postquantum/standalone/ca-slhdsa-sha2-128s.key", 128},
+		{"postquantum/standalone/ca-slhdsa-shake-256f.key", 256},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.keyPath, func(t *testing.T) {
+			key, err := ParsePrivateKey(getTestKeyPath(tt.keyPath))
+			require.NoError(t, err)
+			assert.Equal(t, "SLH-DSA", key.KeyType)
+			assert.Equal(t, tt.bits, key.Bits)
+			assert.True(t, key.IsQuantumSafe)
 		})
 	}
 }

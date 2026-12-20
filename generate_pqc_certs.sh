@@ -95,6 +95,18 @@ if pqc_genpkey -out ca-mldsa87.key -pkeyopt ml_dsa_parameter_set:87 2>/dev/null 
     echo "  - ML-DSA-87 CA generated"
 fi
 
+# SLH-DSA (FIPS 205). The CN deliberately does not name the algorithm, so
+# detection must rely on the OID rather than on text in the certificate.
+for slh in SHA2-128s SHAKE-256f; do
+    slh_lower=$(echo "${slh}" | tr '[:upper:]' '[:lower:]')
+    if openssl genpkey -algorithm "SLH-DSA-${slh}" -out "ca-slhdsa-${slh_lower}.key" 2>/dev/null; then
+        openssl req -new -x509 -days 365 -key "ca-slhdsa-${slh_lower}.key" \
+            -out "ca-slhdsa-${slh_lower}.crt" \
+            -subj "/CN=Test Hash-Based CA/O=PostQuantumTest/C=IT"
+        echo "  - SLH-DSA-${slh} CA generated"
+    fi
+done
+
 echo "[2/4] Generating ML-KEM keys (for key encapsulation, not certificates)..."
 
 cd "${CERT_DIR}/standalone"

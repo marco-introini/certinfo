@@ -122,6 +122,7 @@ go test -v ./pkg/certificate/parser_test.go ./pkg/certificate/parser.go
   - `pkg/publickey/` - Public key parsing (parser.go)
   - `pkg/jks/` - Java KeyStore parsing (parser.go)
   - `pkg/pem/` - PEM format handling (pem.go)
+  - `pkg/pqc/` - Post-quantum algorithm OIDs (oid.go), shared by certificate and key parsing
   - `pkg/utils/` - Shared output formatting utilities (output.go)
 
 ### Formatting
