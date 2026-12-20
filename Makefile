@@ -1,4 +1,4 @@
-.PHONY: test build build-gui run-gui release-snapshot release clean create-test-certificates
+.PHONY: test build build-gui run-gui release-snapshot release release-dry-run clean create-test-certificates
 
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 COMMIT ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
@@ -25,6 +25,9 @@ release-snapshot:
 
 release:
 	./scripts/release.sh
+
+release-dry-run:
+	./scripts/release.sh --dry-run
 
 create-test-certificates:
 	rm -fr ./test_certs/*

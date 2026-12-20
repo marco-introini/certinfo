@@ -22,6 +22,9 @@ builds:
     main: ./main.go
     ldflags:
       - -s -w
+      - -X github.com/marco-introini/certinfo/cmd.version={{ .Version }}
+      - -X github.com/marco-introini/certinfo/cmd.commit={{ .ShortCommit }}
+      - -X github.com/marco-introini/certinfo/cmd.date={{ .Date }}
 
 archives:
   - id: certinfo
