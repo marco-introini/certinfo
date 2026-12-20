@@ -58,5 +58,5 @@ Lista dei problemi emersi dalla revisione del 2026-12-19 e non ancora risolti.
 - [x] `Execute()` stampa gli errori su stdout, e due volte (`cmd/root.go`).
 - [ ] I comandi usano `Run` + `os.Exit` invece di `RunE`, il che li rende difficili da testare (refactoring, non un bug).
 - [ ] `cmd/cmd_test.go` lancia `go run .` per ogni caso (circa 5 s): valutare di eseguire i comandi Cobra in-process.
-- [ ] La scansione delle directory legge ogni file per intero in memoria: valutare un limite di dimensione o la lettura dei primi byte.
+- [x] La scansione delle directory legge ogni file per intero in memoria, e si blocca per sempre su una named pipe (FIFO). Ora vengono letti solo file regolari fino a 16 MiB (symlink seguiti).
 - [ ] Mancano test per `pkg/publickey` (`pkg/jks` coperto).

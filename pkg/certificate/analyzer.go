@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/marco-introini/certinfo/internal/fsutil"
 )
 
 const daysUntilExpiring = 30
@@ -49,6 +51,9 @@ func SummarizeDirectory(dirPath string) ([]CertificateSummary, error) {
 		}
 
 		filePath := filepath.Join(dirPath, entry.Name())
+		if !fsutil.IsScannableFile(filePath) {
+			continue
+		}
 
 		cert, err := ParseCertificate(filePath)
 		if err != nil {
@@ -88,6 +93,10 @@ func SummarizeDirectoryRecursive(dirPath string) ([]CertificateSummary, error) {
 		}
 		if path == dirPath {
 			return fmt.Errorf("%s is not a directory", dirPath)
+		}
+
+		if !fsutil.IsScannableFile(path) {
+			return nil
 		}
 
 		relPath, relErr := filepath.Rel(dirPath, path)

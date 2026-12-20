@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/marco-introini/certinfo/internal/fsutil"
 	certpem "github.com/marco-introini/certinfo/pkg/pem"
 	"github.com/marco-introini/certinfo/pkg/pqc"
 )
@@ -465,6 +466,9 @@ func SummarizeDirectory(dirPath string, password ...string) ([]KeySummary, error
 		}
 
 		filePath := filepath.Join(dirPath, entry.Name())
+		if !fsutil.IsScannableFile(filePath) {
+			continue
+		}
 
 		key, err := ParsePrivateKey(filePath, pwd)
 		if err != nil {
@@ -506,6 +510,10 @@ func SummarizeDirectoryRecursive(dirPath string, password ...string) ([]KeySumma
 		}
 		if path == dirPath {
 			return fmt.Errorf("%s is not a directory", dirPath)
+		}
+
+		if !fsutil.IsScannableFile(path) {
+			return nil
 		}
 
 		relPath, relErr := filepath.Rel(dirPath, path)
