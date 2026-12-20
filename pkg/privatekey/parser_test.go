@@ -581,3 +581,21 @@ func TestDetectPQCFromText(t *testing.T) {
 		})
 	}
 }
+
+func TestSummarizeDirectoryRecursive_InvalidRoot(t *testing.T) {
+	tests := []struct {
+		name string
+		path string
+	}{
+		{"nonexistent directory", filepath.Join(t.TempDir(), "missing")},
+		{"file instead of directory", getTestKeyPath("chain/server.key")},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			summaries, err := SummarizeDirectoryRecursive(tt.path)
+			assert.Error(t, err)
+			assert.Nil(t, summaries)
+		})
+	}
+}

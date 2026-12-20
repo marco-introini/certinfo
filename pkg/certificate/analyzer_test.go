@@ -118,3 +118,42 @@ func TestSummarizeDirectoryWithInvalidFiles(t *testing.T) {
 	assert.Equal(t, 1, len(summaries), "expected only 1 valid certificate summary")
 	assert.Equal(t, "valid.crt", summaries[0].Filename)
 }
+
+func TestSummarizeDirectoryRecursive_InvalidRoot(t *testing.T) {
+	tests := []struct {
+		name string
+		path string
+	}{
+		{"nonexistent directory", filepath.Join(t.TempDir(), "missing")},
+		{"file instead of directory", getTestCertPath("chain/server.crt")},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			summaries, err := SummarizeDirectoryRecursive(tt.path)
+			assert.Error(t, err)
+			assert.Nil(t, summaries)
+		})
+	}
+}
+
+func TestSummarizeDirectoryRecursive_SkipsUnreadableSubdirectory(t *testing.T) {
+	root := t.TempDir()
+	data, err := os.ReadFile(getTestCertPath("chain/server.crt"))
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(root, "server.crt"), data, 0600))
+
+	locked := filepath.Join(root, "locked")
+	require.NoError(t, os.Mkdir(locked, 0700))
+	require.NoError(t, os.WriteFile(filepath.Join(locked, "hidden.crt"), data, 0600))
+	require.NoError(t, os.Chmod(locked, 0))
+	t.Cleanup(func() { _ = os.Chmod(locked, 0700) })
+	if _, err := os.ReadDir(locked); err == nil {
+		t.Skip("running with privileges that ignore directory permissions")
+	}
+
+	summaries, err := SummarizeDirectoryRecursive(root)
+	require.NoError(t, err)
+	require.Len(t, summaries, 1)
+	assert.Equal(t, "server.crt", summaries[0].Filename)
+}

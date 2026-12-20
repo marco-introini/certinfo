@@ -11,6 +11,7 @@ import (
 	"encoding/asn1"
 	"encoding/pem"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -519,13 +520,20 @@ func SummarizeDirectoryRecursive(dirPath string, password ...string) ([]KeySumma
 		pwd = password[0]
 	}
 
-	err := filepath.Walk(dirPath, func(path string, info os.FileInfo, err error) error {
+	err := filepath.WalkDir(dirPath, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
+			if path == dirPath {
+				return err
+			}
+			// Unreadable entries below the root are skipped.
 			return nil
 		}
 
-		if info.IsDir() {
+		if entry.IsDir() {
 			return nil
+		}
+		if path == dirPath {
+			return fmt.Errorf("%s is not a directory", dirPath)
 		}
 
 		relPath, relErr := filepath.Rel(dirPath, path)

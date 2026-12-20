@@ -34,7 +34,7 @@ Lista dei problemi emersi dalla revisione del 2026-12-19 e non ancora risolti.
 
 ### 🟠 Bug funzionali
 
-- [ ] **8 – `dir -r` / `keydir -r` su directory inesistente terminano con exit 0** (`pkg/certificate/analyzer.go`, `pkg/privatekey/parser.go`, `SummarizeDirectoryRecursive`)
+- [x] **8 – `dir -r` / `keydir -r` su directory inesistente terminano con exit 0** (`pkg/certificate/analyzer.go`, `pkg/privatekey/parser.go`, `SummarizeDirectoryRecursive`)
   - Il callback di `filepath.Walk` ignora tutti gli errori, anche quello sulla radice. Propagare almeno l'errore della radice; valutare `filepath.WalkDir`.
 
 - [ ] **10 – Errori PKCS#12/JKS classificati male**

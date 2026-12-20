@@ -1,6 +1,8 @@
 package certificate
 
 import (
+	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"time"
@@ -72,13 +74,20 @@ func SummarizeDirectory(dirPath string) ([]CertificateSummary, error) {
 func SummarizeDirectoryRecursive(dirPath string) ([]CertificateSummary, error) {
 	summaries := make([]CertificateSummary, 0, 32)
 
-	err := filepath.Walk(dirPath, func(path string, info os.FileInfo, err error) error {
+	err := filepath.WalkDir(dirPath, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
+			if path == dirPath {
+				return err
+			}
+			// Unreadable entries below the root are skipped.
 			return nil
 		}
 
-		if info.IsDir() {
+		if entry.IsDir() {
 			return nil
+		}
+		if path == dirPath {
+			return fmt.Errorf("%s is not a directory", dirPath)
 		}
 
 		relPath, relErr := filepath.Rel(dirPath, path)
