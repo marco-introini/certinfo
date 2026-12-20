@@ -6,10 +6,13 @@ import (
 	"crypto/elliptic"
 	"crypto/rsa"
 	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/asn1"
 	"fmt"
 	"os"
 	"strings"
 
+	"github.com/marco-introini/certinfo/pkg/oid"
 	"github.com/marco-introini/certinfo/pkg/pem"
 )
 
@@ -56,52 +59,59 @@ func getKeyTypeAndBits(pub any) (string, int) {
 }
 
 func parsePublicKeyData(data []byte, filename string) (*PublicKeyInfo, error) {
-	var pub any
-	var encoding string
-
+	der := data
+	encoding := "DER"
 	if pem.IsPEM(data) {
 		block, _ := pem.FindBlock(data, pem.TypePublicKey, pem.TypeRSAPublicKey, pem.TypeECPublicKey)
 		if block == nil {
 			return nil, fmt.Errorf("no public key found in %s", filename)
 		}
-
-		var err error
-		pub, err = x509.ParsePKIXPublicKey(block)
-		if err != nil {
-			pub, err = x509.ParsePKCS1PublicKey(block)
-			if err != nil {
-				return nil, fmt.Errorf("failed to parse public key: %w", err)
-			}
-		}
+		der = block
 		encoding = "PEM"
-	} else {
-		var err error
-		pub, err = x509.ParsePKIXPublicKey(data)
-		if err != nil {
-			pub, err = x509.ParsePKCS1PublicKey(data)
-			if err != nil {
-				return nil, fmt.Errorf("failed to parse public key: %w", err)
-			}
-		}
-		encoding = "DER"
 	}
 
 	info := &PublicKeyInfo{
 		Filename: filename,
 		Encoding: encoding,
 	}
-	info.KeyType, info.Bits = getKeyTypeAndBits(pub)
 
-	switch key := pub.(type) {
-	case *rsa.PublicKey:
-		info.Algorithm = "RSA"
-	case *ecdsa.PublicKey:
-		info.Algorithm = "ECDSA"
-		info.Curve = key.Curve.Params().Name
-	case ed25519.PublicKey:
-		info.Algorithm = "EdDSA"
-	default:
-		info.Algorithm = "Unknown"
+	pub, err := x509.ParsePKIXPublicKey(der)
+	if err != nil {
+		if rsaKey, pkcs1Err := x509.ParsePKCS1PublicKey(der); pkcs1Err == nil {
+			pub, err = rsaKey, nil
+		}
+	}
+
+	if err == nil {
+		info.KeyType, info.Bits = getKeyTypeAndBits(pub)
+		switch key := pub.(type) {
+		case *rsa.PublicKey:
+			info.Algorithm = "RSA"
+		case *ecdsa.PublicKey:
+			info.Algorithm = "ECDSA"
+			info.Curve = key.Curve.Params().Name
+		case ed25519.PublicKey:
+			info.Algorithm = "EdDSA"
+		default:
+			info.Algorithm = "Unknown"
+		}
+	}
+
+	// Algorithms crypto/x509 does not support (or does not name) are
+	// identified from the SubjectPublicKeyInfo OID.
+	if alg, ok := oid.Lookup(spkiAlgorithmOID(der)); ok {
+		err = nil
+		info.Algorithm = alg.Name
+		if alg.QuantumSafe {
+			info.KeyType, info.Bits = alg.Family, 0
+		} else {
+			info.KeyType, info.Bits = alg.Name, alg.Bits
+			info.Algorithm = alg.Family
+		}
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse public key: %w", err)
 	}
 
 	if isPQCKeyType(info.KeyType) {
@@ -110,6 +120,17 @@ func parsePublicKeyData(data []byte, filename string) (*PublicKeyInfo, error) {
 
 	info.evaluateWeakness()
 	return info, nil
+}
+
+func spkiAlgorithmOID(der []byte) string {
+	var spki struct {
+		Algorithm pkix.AlgorithmIdentifier
+		PublicKey asn1.BitString
+	}
+	if _, err := asn1.Unmarshal(der, &spki); err != nil {
+		return ""
+	}
+	return spki.Algorithm.Algorithm.String()
 }
 
 func isPQCKeyType(keyType string) bool {

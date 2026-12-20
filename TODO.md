@@ -53,10 +53,10 @@ Lista dei problemi emersi dalla revisione del 2026-12-19 e non ancora risolti.
 - [x] `--format` con valore non valido (es. `xml`) passa silenziosamente a `table`; `csv` sui comandi non di riepilogo è ignorato. Validare il valore in `PersistentPreRunE`. Il testo di aiuto in `cmd/root.go` non cita `csv`.
 - [x] `match` in modalità JSON termina con exit 0 anche se chiave e certificato non corrispondono (`cmd/match.go`).
 - [x] `promptPassword` mostra la password mentre la si digita: usare `term.ReadPassword` (`golang.org/x/term` è già tra le dipendenze). Togliere anche `\r` su Windows (`cmd/key.go`).
-- [x] Euristica PQC fragile: OID SLH-DSA sfasati e OID 3.29/3.30 indicati come FALCON (sono SLH-DSA-SHAKE); chiavi SLH-DSA-SHA2-128s/128f/192s e SHAKE-256f non riconosciute; certificati SLH-DSA riconosciuti solo se il CN conteneva "SLH-DSA". Ora c'è una tabella unica di OID verificati in `pkg/pqc`.
+- [x] Euristica PQC fragile: OID SLH-DSA sfasati e OID 3.29/3.30 indicati come FALCON (sono SLH-DSA-SHAKE); chiavi SLH-DSA-SHA2-128s/128f/192s e SHAKE-256f non riconosciute; certificati SLH-DSA riconosciuti solo se il CN conteneva "SLH-DSA". Ora c'è un registro unico di OID verificati in `pkg/oid`.
 - [ ] **Da decidere:** significato di "Bits" per le chiavi PQC. Oggi ML-DSA-44 mostra 44, ML-KEM-768 mostra 768 (numeri del set di parametri), SLH-DSA mostra il livello di sicurezza (128/192/256) e i certificati PQC mostrano 0. I test esistenti codificano questa convenzione.
 - [x] `Execute()` stampa gli errori su stdout, e due volte (`cmd/root.go`).
 - [ ] I comandi usano `Run` + `os.Exit` invece di `RunE`, il che li rende difficili da testare (refactoring, non un bug).
 - [ ] `cmd/cmd_test.go` lancia `go run .` per ogni caso (circa 5 s): valutare di eseguire i comandi Cobra in-process.
 - [x] La scansione delle directory legge ogni file per intero in memoria, e si blocca per sempre su una named pipe (FIFO). Ora vengono letti solo file regolari fino a 16 MiB (symlink seguiti).
-- [ ] Mancano test per `pkg/publickey` (`pkg/jks` coperto).
+- [x] Mancano test per `pkg/publickey`: scrivendoli sono emersi bug reali (chiavi Ed448, ML-KEM e SLH-DSA non lette, con un errore fuorviante del fallback PKCS#1; ML-DSA con algoritmo "Unknown").

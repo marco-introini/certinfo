@@ -17,8 +17,8 @@ import (
 	"strings"
 
 	"github.com/marco-introini/certinfo/internal/fsutil"
+	"github.com/marco-introini/certinfo/pkg/oid"
 	certpem "github.com/marco-introini/certinfo/pkg/pem"
-	"github.com/marco-introini/certinfo/pkg/pqc"
 )
 
 type KeyInfo struct {
@@ -104,14 +104,18 @@ func detectPQCFromText(data []byte) []string {
 	return pqcTypes
 }
 
-func detectPQCFromOID(oid string) string {
-	alg, _ := pqc.FromOID(oid)
-	return alg.Name
+func detectPQCFromOID(algOID string) string {
+	if alg, ok := oid.Lookup(algOID); ok && alg.QuantumSafe {
+		return alg.Name
+	}
+	return ""
 }
 
 func detectPQCOIDFromError(errMsg string) string {
-	alg, _ := pqc.FromText(errMsg)
-	return alg.Name
+	if alg, ok := oid.LookupInText(errMsg); ok && alg.QuantumSafe {
+		return alg.Name
+	}
+	return ""
 }
 
 func extractPKCS8AlgorithmOID(der []byte) string {
@@ -368,8 +372,8 @@ func parseKey(der []byte, filename string, encoding string, pqcTypes []string) (
 		}
 	}
 
-	oid := extractPKCS8AlgorithmOID(der)
-	pqcType := detectPQCFromOID(oid)
+	algOID := extractPKCS8AlgorithmOID(der)
+	pqcType := detectPQCFromOID(algOID)
 	if pqcType == "" {
 		pqcType = detectPQCOIDFromError(err.Error())
 	}
@@ -379,10 +383,10 @@ func parseKey(der []byte, filename string, encoding string, pqcTypes []string) (
 		return info, nil
 	}
 
-	if keyType, bits, algorithm := classicalKeyFromOID(oid); keyType != "" {
-		info.KeyType = keyType
-		info.Bits = bits
-		info.Algorithm = algorithm
+	if alg, ok := oid.Lookup(algOID); ok && !alg.QuantumSafe {
+		info.KeyType = alg.Name
+		info.Bits = alg.Bits
+		info.Algorithm = alg.Family
 		return info, nil
 	}
 
@@ -415,23 +419,6 @@ func applyPQCType(info *KeyInfo, pqcType string, setAlgorithm bool) {
 	info.KeyType = family
 	if setAlgorithm {
 		info.Algorithm = family
-	}
-}
-
-// classicalKeyFromOID identifies non post-quantum PKCS#8 algorithms that the
-// standard library cannot parse, so they are not mistaken for PQC keys.
-func classicalKeyFromOID(oid string) (keyType string, bits int, algorithm string) {
-	switch oid {
-	case "1.3.101.110":
-		return "X25519", 256, "ECDH"
-	case "1.3.101.111":
-		return "X448", 448, "ECDH"
-	case "1.3.101.112":
-		return "Ed25519", 256, "EdDSA"
-	case "1.3.101.113":
-		return "Ed448", 448, "EdDSA"
-	default:
-		return "", 0, ""
 	}
 }
 

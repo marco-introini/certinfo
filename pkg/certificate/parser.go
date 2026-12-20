@@ -16,8 +16,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/marco-introini/certinfo/pkg/oid"
 	"github.com/marco-introini/certinfo/pkg/pem"
-	"github.com/marco-introini/certinfo/pkg/pqc"
 )
 
 type CertificateInfo struct {
@@ -51,17 +51,6 @@ type CertificateInfo struct {
 	x509Certificate       *x509.Certificate `json:"-"`
 }
 
-// Algorithms the standard library parses as unknown, identified by OID.
-var unsupportedAlgorithmOIDs = map[string]struct {
-	name string
-	bits int
-}{
-	"1.3.101.110": {"X25519", 256},
-	"1.3.101.111": {"X448", 448},
-	"1.3.101.112": {"Ed25519", 256},
-	"1.3.101.113": {"Ed448", 448},
-}
-
 func getCertificateKeyBitsAndType(cert *x509.Certificate) (string, int) {
 	if cert.PublicKey == nil {
 		var spki struct {
@@ -69,14 +58,14 @@ func getCertificateKeyBitsAndType(cert *x509.Certificate) (string, int) {
 			PublicKey asn1.BitString
 		}
 		if _, err := asn1.Unmarshal(cert.RawSubjectPublicKeyInfo, &spki); err == nil {
-			oid := spki.Algorithm.Algorithm.String()
-			if alg, ok := unsupportedAlgorithmOIDs[oid]; ok {
-				return alg.name, alg.bits
+			algOID := spki.Algorithm.Algorithm.String()
+			if alg, ok := oid.Lookup(algOID); ok {
+				if alg.QuantumSafe {
+					return alg.Family, 0
+				}
+				return alg.Name, alg.Bits
 			}
-			if alg, ok := pqc.FromOID(oid); ok {
-				return alg.Family, 0
-			}
-			return oid, 0
+			return algOID, 0
 		}
 		return "Unknown", 0
 	}
@@ -95,14 +84,11 @@ func getSignatureAlgorithmName(cert *x509.Certificate) string {
 	if _, err := asn1.Unmarshal(cert.Raw, &raw); err != nil {
 		return "Unknown"
 	}
-	oid := raw.SignatureAlgorithm.Algorithm.String()
-	if alg, ok := unsupportedAlgorithmOIDs[oid]; ok {
-		return alg.name
-	}
-	if alg, ok := pqc.FromOID(oid); ok {
+	algOID := raw.SignatureAlgorithm.Algorithm.String()
+	if alg, ok := oid.Lookup(algOID); ok {
 		return alg.Name
 	}
-	return oid
+	return algOID
 }
 
 func getKeyBitsAndType(pub any) (string, int) {
