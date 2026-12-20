@@ -1,10 +1,8 @@
 package cmd
 
 import (
-	"bufio"
 	"fmt"
 	"os"
-	"strings"
 
 	"github.com/marco-introini/certinfo/pkg/privatekey"
 	"github.com/marco-introini/certinfo/pkg/utils"
@@ -43,16 +41,6 @@ var keyCmd = &cobra.Command{
 		}
 		utils.PrintKeyInfo(key, utils.OutputFormat(format))
 	},
-}
-
-func promptPassword(prompt string) (string, error) {
-	fmt.Fprintln(os.Stderr, prompt)
-	reader := bufio.NewReader(os.Stdin)
-	password, err := reader.ReadString('\n')
-	if err != nil {
-		return "", err
-	}
-	return strings.TrimSuffix(password, "\n"), nil
 }
 
 func init() {
