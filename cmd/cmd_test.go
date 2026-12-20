@@ -351,3 +351,26 @@ func TestCommandErrors_WrittenOnlyToStderr(t *testing.T) {
 		})
 	}
 }
+
+func TestMatchCommand_ExitCode(t *testing.T) {
+	cert := getTestCertPath("chain/server.crt")
+	tests := []struct {
+		name     string
+		args     []string
+		exitCode int
+		stdout   string
+	}{
+		{"table match", []string{"match", cert, getTestKeyPath("chain/server.key")}, 0, "RSA public keys match"},
+		{"table mismatch", []string{"match", cert, getTestKeyPath("chain/intermediate-ca.key")}, 1, "do not match"},
+		{"json match", []string{"-f", "json", "match", cert, getTestKeyPath("chain/server.key")}, 0, `"match": true`},
+		{"json mismatch", []string{"-f", "json", "match", cert, getTestKeyPath("chain/intermediate-ca.key")}, 1, `"match": false`},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			stdout, stderr, exitCode := runCertinfo(tt.args...)
+			assert.Equal(t, tt.exitCode, exitCode, "stderr: %s", stderr)
+			assert.Contains(t, stdout, tt.stdout)
+		})
+	}
+}

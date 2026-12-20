@@ -51,7 +51,7 @@ Lista dei problemi emersi dalla revisione del 2026-12-19 e non ancora risolti.
 ### 🟡 Minori / UX
 
 - [x] `--format` con valore non valido (es. `xml`) passa silenziosamente a `table`; `csv` sui comandi non di riepilogo è ignorato. Validare il valore in `PersistentPreRunE`. Il testo di aiuto in `cmd/root.go` non cita `csv`.
-- [ ] `match` in modalità JSON termina con exit 0 anche se chiave e certificato non corrispondono (`cmd/match.go`).
+- [x] `match` in modalità JSON termina con exit 0 anche se chiave e certificato non corrispondono (`cmd/match.go`).
 - [ ] `promptPassword` mostra la password mentre la si digita: usare `term.ReadPassword` (`golang.org/x/term` è già tra le dipendenze). Togliere anche `\r` su Windows (`cmd/key.go`).
 - [ ] Euristica PQC fragile:
   - cercare stringhe come `"ML-DSA-44"` nei byte DER/PEM non funziona davvero (i nomi non compaiono negli OID);

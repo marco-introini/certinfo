@@ -62,13 +62,11 @@ var matchCmd = &cobra.Command{
 				Message: message,
 			}
 			utils.PrintJSON(output)
-			return
-		}
-
-		if match {
-			fmt.Println(message)
 		} else {
 			fmt.Println(message)
+		}
+
+		if !match {
 			os.Exit(1)
 		}
 	},
