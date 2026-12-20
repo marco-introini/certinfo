@@ -243,3 +243,76 @@ func TestVerify_RevocationOnTrustAnchor(t *testing.T) {
 	err = info.Verify(certificate.VerifyOptions{CAFiles: []string{ca.caFile}, CheckOCSP: true})
 	require.ErrorContains(t, err, "trust anchor")
 }
+
+func TestVerify_IntermediateChain(t *testing.T) {
+	chainDir := filepath.Join("..", "..", "test_certs", "chain")
+	rootPEM := filepath.Join(chainDir, "root-ca.crt")
+	intermediatePEM := filepath.Join(chainDir, "intermediate-ca.crt")
+	serverPEM := filepath.Join(chainDir, "server.crt")
+
+	tmp := t.TempDir()
+	bundle := filepath.Join(tmp, "fullchain.pem")
+	rootDER := filepath.Join(tmp, "root-ca.der")
+	writeConcat(t, bundle, serverPEM, intermediatePEM)
+	writeDER(t, rootDER, rootPEM)
+
+	tests := []struct {
+		name          string
+		certFile      string
+		caFiles       []string
+		intermediates []string
+		wantErr       bool
+	}{
+		{name: "missing intermediate", certFile: serverPEM, caFiles: []string{rootPEM}, wantErr: true},
+		{name: "intermediate file", certFile: serverPEM, caFiles: []string{rootPEM}, intermediates: []string{intermediatePEM}},
+		{name: "full chain bundle", certFile: bundle, caFiles: []string{rootPEM}, intermediates: []string{bundle}},
+		{name: "DER root CA", certFile: serverPEM, caFiles: []string{rootDER}, intermediates: []string{intermediatePEM}},
+		{name: "intermediate trusted directly", certFile: serverPEM, caFiles: []string{intermediatePEM}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cert, err := certificate.ParseCertificate(tt.certFile)
+			require.NoError(t, err)
+			require.Equal(t, "localhost", cert.CommonName)
+
+			err = cert.Verify(certificate.VerifyOptions{CAFiles: tt.caFiles, IntermediateFiles: tt.intermediates})
+			if tt.wantErr {
+				require.Error(t, err)
+				return
+			}
+			require.NoError(t, err)
+		})
+	}
+}
+
+func TestVerify_InvalidCAFile(t *testing.T) {
+	notACert := filepath.Join(t.TempDir(), "garbage.crt")
+	require.NoError(t, os.WriteFile(notACert, []byte("not a certificate"), 0600))
+
+	cert, err := certificate.ParseCertificate(filepath.Join("..", "..", "test_certs", "chain", "server.crt"))
+	require.NoError(t, err)
+
+	err = cert.Verify(certificate.VerifyOptions{CAFiles: []string{notACert}})
+	require.ErrorContains(t, err, "no valid certificates")
+}
+
+func writeConcat(t *testing.T, dst string, srcs ...string) {
+	t.Helper()
+	var out []byte
+	for _, src := range srcs {
+		data, err := os.ReadFile(src)
+		require.NoError(t, err)
+		out = append(out, data...)
+	}
+	require.NoError(t, os.WriteFile(dst, out, 0600))
+}
+
+func writeDER(t *testing.T, dst, pemFile string) {
+	t.Helper()
+	data, err := os.ReadFile(pemFile)
+	require.NoError(t, err)
+	block, _ := pem.Decode(data)
+	require.NotNil(t, block)
+	require.NoError(t, os.WriteFile(dst, block.Bytes, 0600))
+}

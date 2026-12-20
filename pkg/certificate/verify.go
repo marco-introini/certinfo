@@ -12,14 +12,17 @@ import (
 	"time"
 
 	"golang.org/x/crypto/ocsp"
+
+	"github.com/marco-introini/certinfo/pkg/pem"
 )
 
 // VerifyOptions contains optional parameters for certificate chain verification.
 type VerifyOptions struct {
-	CAFiles   []string
-	Roots     *x509.CertPool
-	CheckCRL  bool
-	CheckOCSP bool
+	CAFiles           []string
+	IntermediateFiles []string
+	Roots             *x509.CertPool
+	CheckCRL          bool
+	CheckOCSP         bool
 }
 
 // Verify validates the certificate against the provided roots or the system
@@ -31,23 +34,22 @@ func (c *CertificateInfo) Verify(opts VerifyOptions) error {
 
 	roots := opts.Roots
 	if len(opts.CAFiles) > 0 {
-		pool := x509.NewCertPool()
-		for _, caFile := range opts.CAFiles {
-			data, err := os.ReadFile(caFile)
-			if err != nil {
-				return fmt.Errorf("failed to read CA file %s: %w", caFile, err)
-			}
-			if !pool.AppendCertsFromPEM(data) {
-				return fmt.Errorf("no valid CA certificates found in %s", caFile)
-			}
+		pool, err := loadCertPool(opts.CAFiles)
+		if err != nil {
+			return err
 		}
 		roots = pool
+	}
+
+	intermediates, err := loadCertPool(opts.IntermediateFiles)
+	if err != nil {
+		return err
 	}
 
 	verifyOpts := x509.VerifyOptions{
 		Roots:         roots,
 		KeyUsages:     []x509.ExtKeyUsage{x509.ExtKeyUsageAny},
-		Intermediates: x509.NewCertPool(),
+		Intermediates: intermediates,
 	}
 
 	chains, err := c.x509Certificate.Verify(verifyOpts)
@@ -77,6 +79,49 @@ func (c *CertificateInfo) Verify(opts VerifyOptions) error {
 	}
 
 	return nil
+}
+
+func loadCertPool(files []string) (*x509.CertPool, error) {
+	pool := x509.NewCertPool()
+	for _, file := range files {
+		certs, err := loadCertificates(file)
+		if err != nil {
+			return nil, err
+		}
+		for _, cert := range certs {
+			pool.AddCert(cert)
+		}
+	}
+	return pool, nil
+}
+
+// loadCertificates reads every certificate from a PEM bundle or a DER file.
+func loadCertificates(file string) ([]*x509.Certificate, error) {
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read certificate file %s: %w", file, err)
+	}
+
+	if !pem.IsPEM(data) {
+		certs, err := x509.ParseCertificates(data)
+		if err != nil || len(certs) == 0 {
+			return nil, fmt.Errorf("no valid certificates found in %s", file)
+		}
+		return certs, nil
+	}
+
+	var certs []*x509.Certificate
+	for _, der := range pem.FindBlocks(data, pem.TypeCertificate) {
+		cert, err := x509.ParseCertificate(der)
+		if err != nil {
+			return nil, fmt.Errorf("invalid certificate in %s: %w", file, err)
+		}
+		certs = append(certs, cert)
+	}
+	if len(certs) == 0 {
+		return nil, fmt.Errorf("no valid certificates found in %s", file)
+	}
+	return certs, nil
 }
 
 const maxRevocationResponseSize = 32 << 20

@@ -130,19 +130,37 @@ openssl genrsa -out root-ca.key 4096
 openssl req -new -x509 -days 730 -key root-ca.key -out root-ca.crt \
     -subj "/CN=Test Root CA/O=TestChain/C=IT"
 
+cat > chain.cnf << 'CHAINEOF'
+[intermediate]
+basicConstraints = critical, CA:TRUE, pathlen:0
+keyUsage = critical, keyCertSign, cRLSign
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid:always
+
+[server]
+basicConstraints = CA:FALSE
+keyUsage = critical, digitalSignature, keyEncipherment
+extendedKeyUsage = serverAuth
+subjectAltName = DNS:localhost
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid:always
+CHAINEOF
+
 openssl genrsa -out intermediate-ca.key 4096
 openssl req -new -key intermediate-ca.key -out intermediate-ca.csr \
     -subj "/CN=Test Intermediate CA/O=TestChain/C=IT"
 openssl x509 -req -days 365 -in intermediate-ca.csr \
-    -CA root-ca.crt -CAkey root-ca.key -CAcreateserial -out intermediate-ca.crt
+    -CA root-ca.crt -CAkey root-ca.key -CAcreateserial -out intermediate-ca.crt \
+    -extfile chain.cnf -extensions intermediate
 rm -f *.csr *.srl
 
 openssl genrsa -out server.key 2048
 openssl req -new -key server.key -out server.csr \
     -subj "/CN=localhost/O=TestServer/C=IT"
 openssl x509 -req -days 365 -in server.csr \
-    -CA intermediate-ca.crt -CAkey intermediate-ca.key -CAcreateserial -out server.crt
-rm -f *.csr *.srl
+    -CA intermediate-ca.crt -CAkey intermediate-ca.key -CAcreateserial -out server.crt \
+    -extfile chain.cnf -extensions server
+rm -f *.csr *.srl chain.cnf
 
 echo "[4/6] Generating self-signed and expired certificates..."
 cd "${CERT_DIR}/selfsigned"

@@ -18,7 +18,7 @@ Lista dei problemi emersi dalla revisione del 2026-12-19 e non ancora risolti.
 
 ### 🔴 Priorità alta
 
-- [ ] **4 – `verify` non supporta gli intermedi** (`pkg/certificate/verify.go`)
+- [x] **4 – `verify` non supporta gli intermedi** (`pkg/certificate/verify.go`)
   - Il pool `Intermediates` è sempre vuoto e `ParseCertificate` legge solo il primo blocco PEM.
   - Idea: aggiungere un flag `--intermediate` e/o leggere tutti i blocchi del file del certificato (il primo è la foglia, gli altri vanno negli intermedi).
   - Le CA passate con `--ca` sono accettate solo in PEM: supportare anche DER.

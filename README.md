@@ -356,12 +356,20 @@ certinfo pubkey <key.pub>
 #### `verify` - Verify Certificate Chain
 
 Validate a certificate chain against the system trust store or a custom CA bundle.
+The certificate file may contain the full chain (leaf first, then intermediates);
+intermediates can also be passed with `--intermediate`. CA and intermediate files
+may be PEM bundles or DER.
 
 ```bash
 certinfo verify <cert.pem>
-certinfo verify <cert.pem> --ca root-ca.crt --ca intermediate-ca.crt
+certinfo verify <cert.pem> --ca root-ca.crt --intermediate intermediate-ca.crt
+certinfo verify fullchain.pem --ca root-ca.crt
 certinfo verify <cert.pem> --ca root-ca.crt --crl --ocsp
 ```
+
+`--crl` and `--ocsp` require an issuer in the verified chain, so they report an
+error when the certificate is itself a trust anchor. CRLs are accepted only when
+signed by the issuer; only HTTP/HTTPS distribution points are supported.
 
 #### `jks` - Analyze a Java KeyStore
 

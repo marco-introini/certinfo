@@ -44,3 +44,20 @@ func FindBlock(data []byte, types ...BlockType) ([]byte, bool) {
 		data = rest
 	}
 }
+
+func FindBlocks(data []byte, types ...BlockType) [][]byte {
+	var blocks [][]byte
+	for {
+		block, rest := pem.Decode(data)
+		if block == nil {
+			return blocks
+		}
+		for _, t := range types {
+			if block.Type == string(t) {
+				blocks = append(blocks, block.Bytes)
+				break
+			}
+		}
+		data = rest
+	}
+}
