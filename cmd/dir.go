@@ -16,10 +16,11 @@ var (
 )
 
 var dirCmd = &cobra.Command{
-	Use:   "dir [directory]",
-	Short: "Summarize certificates in a directory",
-	Long:  "Summarize all X.509 certificates in a directory (CN and expiration)",
-	Args:  cobra.ExactArgs(1),
+	Use:         "dir [directory]",
+	Short:       "Summarize certificates in a directory",
+	Long:        "Summarize all X.509 certificates in a directory (CN and expiration)",
+	Args:        cobra.ExactArgs(1),
+	Annotations: map[string]string{csvAnnotation: "true"},
 	Run: func(cmd *cobra.Command, args []string) {
 		var summaries []certificate.CertificateSummary
 		var err error

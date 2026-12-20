@@ -16,10 +16,11 @@ var (
 )
 
 var keydirCmd = &cobra.Command{
-	Use:   "keydir [directory]",
-	Short: "Summarize private keys in a directory",
-	Long:  "Summarize all private keys in a directory (type and bits)",
-	Args:  cobra.ExactArgs(1),
+	Use:         "keydir [directory]",
+	Short:       "Summarize private keys in a directory",
+	Long:        "Summarize all private keys in a directory (type and bits)",
+	Args:        cobra.ExactArgs(1),
+	Annotations: map[string]string{csvAnnotation: "true"},
 	Run: func(cmd *cobra.Command, args []string) {
 		password, err := resolvePassword(keydirPassword, keydirPasswordFile)
 		if err != nil {
