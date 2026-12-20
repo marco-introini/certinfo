@@ -37,7 +37,7 @@ Lista dei problemi emersi dalla revisione del 2026-12-19 e non ancora risolti.
 - [x] **8 – `dir -r` / `keydir -r` su directory inesistente terminano con exit 0** (`pkg/certificate/analyzer.go`, `pkg/privatekey/parser.go`, `SummarizeDirectoryRecursive`)
   - Il callback di `filepath.Walk` ignora tutti gli errori, anche quello sulla radice. Propagare almeno l'errore della radice; valutare `filepath.WalkDir`.
 
-- [ ] **10 – Errori PKCS#12/JKS classificati male**
+- [x] **10 – Errori PKCS#12/JKS classificati male**
   - `pkg/pkcs12/parser.go`: `strings.Contains(err.Error(), "pkcs12:")` fa sembrare ogni errore un "password required".
   - `pkg/jks/parser.go`: con password vuota, qualsiasi errore (anche un file corrotto) diventa `ErrPasswordRequired`.
   - `pkg/jks/parser.go`: le chiavi con password diversa da quella dello store vengono saltate senza avviso (`continue`); segnalarlo nell'output.
@@ -61,4 +61,4 @@ Lista dei problemi emersi dalla revisione del 2026-12-19 e non ancora risolti.
 - [ ] `Execute()` stampa gli errori su stdout (`cmd/root.go`); i comandi usano `Run` + `os.Exit` invece di `RunE`, il che li rende difficili da testare.
 - [ ] `cmd/cmd_test.go` lancia `go run .` per ogni caso (circa 5 s): valutare di eseguire i comandi Cobra in-process.
 - [ ] La scansione delle directory legge ogni file per intero in memoria: valutare un limite di dimensione o la lettura dei primi byte.
-- [ ] Mancano test per `pkg/jks` e `pkg/publickey`.
+- [ ] Mancano test per `pkg/publickey` (`pkg/jks` coperto).

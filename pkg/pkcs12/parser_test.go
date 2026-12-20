@@ -115,7 +115,7 @@ func TestParseP12WrongPassword(t *testing.T) {
 	require.NoError(t, err)
 
 	_, err = ParseP12FromBytes(data, "test.pfx", "wrongpassword")
-	assert.ErrorIs(t, err, ErrEncryptedP12)
+	assert.ErrorIs(t, err, ErrIncorrectPassword)
 }
 
 func TestParseP12InvalidFile(t *testing.T) {
@@ -215,4 +215,31 @@ func TestParseP12BERIndefiniteLength(t *testing.T) {
 	key := p12.PrivateKeys[0].Key
 	assert.Equal(t, "RSA", key.KeyType, "Key should be RSA")
 	assert.NotZero(t, key.Bits, "Key should have bit length")
+}
+
+func TestParseP12_InvalidInputIsNotPasswordError(t *testing.T) {
+	cert, err := os.ReadFile(getTestP12Path("chain/server.crt"))
+	require.NoError(t, err)
+	p12, err := os.ReadFile(getTestP12Path("p12-format/server-rsa2048.pfx"))
+	require.NoError(t, err)
+
+	tests := []struct {
+		name     string
+		data     []byte
+		password string
+	}{
+		{"PEM certificate", cert, "testpass"},
+		{"PEM certificate without password", cert, ""},
+		{"plain text", []byte("not a keystore"), ""},
+		{"truncated PKCS#12", p12[:len(p12)/2], "testpass"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := ParseP12FromBytes(tt.data, "test.pfx", tt.password)
+			require.Error(t, err)
+			assert.NotErrorIs(t, err, ErrEncryptedP12)
+			assert.NotErrorIs(t, err, ErrIncorrectPassword)
+		})
+	}
 }

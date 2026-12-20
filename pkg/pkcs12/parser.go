@@ -6,6 +6,7 @@ import (
 	"crypto/rsa"
 	"crypto/x509"
 	"encoding/asn1"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -254,7 +255,8 @@ type P12Key struct {
 	Key *privatekey.KeyInfo
 }
 
-var ErrEncryptedP12 = fmt.Errorf("PKCS#12 file is encrypted, password required")
+var ErrEncryptedP12 = errors.New("PKCS#12 file is encrypted, password required")
+var ErrIncorrectPassword = errors.New("incorrect password for PKCS#12 file")
 var ErrNoEntries = fmt.Errorf("no certificates or private keys found in PKCS#12 file")
 
 func isBERError(err error) bool {
@@ -281,13 +283,11 @@ func parseP12Data(data []byte, filename string, password string) (*P12Info, erro
 	}
 
 	if err != nil {
-		if strings.Contains(err.Error(), "incorrect password") ||
-			strings.Contains(err.Error(), "invalid password") ||
-			strings.Contains(err.Error(), "pkcs12: decryption error") ||
-			strings.Contains(err.Error(), "decryption password incorrect") ||
-			strings.Contains(err.Error(), "password incorrect") ||
-			strings.Contains(err.Error(), "pkcs12:") {
-			return nil, ErrEncryptedP12
+		if errors.Is(err, pkcs12.ErrIncorrectPassword) || errors.Is(err, pkcs12.ErrDecryption) {
+			if password == "" {
+				return nil, ErrEncryptedP12
+			}
+			return nil, ErrIncorrectPassword
 		}
 		return nil, fmt.Errorf("invalid PKCS#12 file: %w", err)
 	}

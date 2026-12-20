@@ -467,6 +467,7 @@ func PrintJKSInfo(info *jks.JKSInfo, format OutputFormat) {
 			PrivateKeyCount  int                           `json:"privateKeyCount"`
 			Certificates     []certificate.CertificateInfo `json:"certificates"`
 			PrivateKeys      []privatekey.KeyInfo          `json:"privateKeys"`
+			UnreadableKeys   []jks.JKSUnreadableKey        `json:"unreadableKeys"`
 		}
 		out := jsonOutput{
 			Filename:         info.Filename,
@@ -475,7 +476,9 @@ func PrintJKSInfo(info *jks.JKSInfo, format OutputFormat) {
 			PrivateKeyCount:  len(info.PrivateKeys),
 			Certificates:     []certificate.CertificateInfo{},
 			PrivateKeys:      []privatekey.KeyInfo{},
+			UnreadableKeys:   []jks.JKSUnreadableKey{},
 		}
+		out.UnreadableKeys = append(out.UnreadableKeys, info.UnreadableKeys...)
 		for _, c := range info.Certificates {
 			out.Certificates = append(out.Certificates, *c.Cert)
 		}
@@ -493,6 +496,9 @@ func PrintJKSInfo(info *jks.JKSInfo, format OutputFormat) {
 	writef(w, "Alias Count:\t%d\n", info.AliasCount)
 	writef(w, "Certificate Count:\t%d\n", len(info.Certificates))
 	writef(w, "Private Key Count:\t%d\n", len(info.PrivateKeys))
+	if len(info.UnreadableKeys) > 0 {
+		writef(w, "Unreadable Keys:\t%d\n", len(info.UnreadableKeys))
+	}
 	writef(w, "\n")
 
 	for _, c := range info.Certificates {
@@ -504,6 +510,12 @@ func PrintJKSInfo(info *jks.JKSInfo, format OutputFormat) {
 	for _, k := range info.PrivateKeys {
 		writef(w, "--- Alias: %s ---\n", k.Alias)
 		PrintKeyInfo(k.Key, format)
+		writef(w, "\n")
+	}
+
+	for _, k := range info.UnreadableKeys {
+		writef(w, "--- Alias: %s ---\n", k.Alias)
+		writef(w, "%s\n", Color("Private key not readable: "+k.Reason, ColorYellow))
 		writef(w, "\n")
 	}
 }
