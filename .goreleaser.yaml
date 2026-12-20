@@ -44,20 +44,28 @@ checksum:
   name_template: "{{ .ProjectName }}_checksums.txt"
   algorithm: sha256
 
-# Ritorno alle Formulae (brews)
-brews:
+homebrew_casks:
   - name: certinfo
+    ids:
+      - certinfo
     repository:
       owner: marco-introini
       name: homebrew-tap
-    directory: Formula
+    directory: Casks
+    binaries:
+      - certinfo
     homepage: https://github.com/marco-introini/certinfo
     description: CLI tool to analyze X.509 certificates and private keys
     license: MIT
     commit_author:
       name: marco-introini
       email: marco@marcointroini.it
-    # Non serve 'binaries' qui, viene gestito automaticamente dai 'builds'
+    hooks:
+      post:
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/certinfo"]
+          end
 
 changelog:
   sort: asc
