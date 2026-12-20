@@ -85,7 +85,7 @@ Note: Ed25519 and Ed448 certificates are supported for parsing. Key type is dete
 openssl pkcs12 -export -legacy -out bundle.pfx -inkey key.pem -in cert.pem
 ```
 
-**Note:** certinfo automatically uses OpenSSL (if available) to convert BER-encoded PKCS#12 files to DER format when parsing fails due to "indefinite length" errors.
+**Note:** BER-encoded PKCS#12 files (indefinite lengths, segmented OCTET STRINGs, as produced by Java and Windows) are normalized to DER in-process; no external tool is needed and the reported algorithms are those of the original file.
 
 ### Post-Quantum Cryptography (PQC)
 
@@ -334,7 +334,7 @@ openssl pkcs12 -export -legacy -out bundle.p12 -inkey key.pem -in cert.pem
 openssl pkcs12 -export -out modern-bundle.p12 -inkey key.pem -in cert.pem
 ```
 
-**Note:** certinfo automatically uses OpenSSL (if available) to convert BER-encoded PKCS#12 files to DER format when parsing fails.
+**Note:** BER-encoded PKCS#12 files are normalized to DER in-process, without calling OpenSSL.
 
 #### `match` - Check Certificate and Key Match
 

@@ -24,7 +24,7 @@ Lista dei problemi emersi dalla revisione del 2026-12-19 e non ancora risolti.
   - Le CA passate con `--ca` sono accettate solo in PEM: supportare anche DER.
   - **Dati di test:** `test_certs/chain/intermediate-ca.crt` non ha estensioni (niente `basicConstraints CA:TRUE` né `keyUsage keyCertSign`). Va rigenerato (`generate_certs.sh`) per poter provare una catena vera.
 
-- [ ] **6 – Conversione BER dei PKCS#12 tramite openssl** (`pkg/pkcs12/parser.go`, `convertBERToDERWithOpenSSL`)
+- [x] **6 – Conversione BER dei PKCS#12 tramite openssl** (`pkg/pkcs12/parser.go`, `convertBERToDERWithOpenSSL`)
   - La password passa in chiaro come argomento (`-passin pass:<pwd>`) ed è visibile con `ps`: usare `-passin env:VAR` oppure `-passin stdin`.
   - La chiave privata viene scritta in chiaro (`-nodes`) in un file temporaneo.
   - `-clcerts` scarta i certificati CA del file originale.
