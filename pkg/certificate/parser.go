@@ -357,17 +357,19 @@ func matchDNS(hostname, pattern string) bool {
 	if strings.EqualFold(pattern, hostname) {
 		return true
 	}
+	// A wildcard covers exactly one left-most label (RFC 6125, section 6.4.3).
 	if strings.HasPrefix(pattern, "*.") {
-		suffix := pattern[1:]
-		return strings.HasSuffix(strings.ToLower(hostname), strings.ToLower(suffix)) &&
-			strings.Contains(hostname, ".")
+		label, rest, found := strings.Cut(hostname, ".")
+		return found && label != "" && strings.EqualFold(rest, pattern[2:])
 	}
 	return false
 }
 
 // MatchesHostname reports whether the certificate is valid for the given
-// hostname. It checks DNS names, the common name and IP addresses.
+// hostname. It checks SAN DNS names and IP addresses; the common name is
+// considered only when the certificate has no SAN extension.
 func (c *CertificateInfo) MatchesHostname(hostname string) bool {
+	hostname = strings.TrimSuffix(hostname, ".")
 	if hostname == "" {
 		return false
 	}
@@ -387,5 +389,8 @@ func (c *CertificateInfo) MatchesHostname(hostname string) bool {
 		}
 	}
 
+	if len(c.SANs) > 0 {
+		return false
+	}
 	return matchDNS(hostname, c.CommonName)
 }

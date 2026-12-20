@@ -9,11 +9,11 @@ import (
 const daysUntilExpiring = 30
 
 func getCertStatus(notAfter time.Time) string {
-	daysUntil := int(time.Until(notAfter).Hours() / 24)
-
-	if daysUntil < 0 {
+	now := time.Now()
+	if now.After(notAfter) {
 		return "expired"
-	} else if daysUntil < daysUntilExpiring {
+	}
+	if notAfter.Before(now.AddDate(0, 0, daysUntilExpiring)) {
 		return "expiring soon"
 	}
 	return "valid"

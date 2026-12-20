@@ -1,6 +1,7 @@
 package privatekey
 
 import (
+	"crypto/ecdh"
 	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/elliptic"
@@ -332,6 +333,16 @@ func parseKey(der []byte, filename string, encoding string, pqcTypes []string) (
 			}
 			info.raw = key
 			return info, nil
+		case *ecdh.PrivateKey:
+			info.Algorithm = "ECDH"
+			info.KeyType = "ECDH"
+			info.Curve = fmt.Sprint(key.Curve())
+			if key.Curve() == ecdh.X25519() {
+				info.KeyType = "X25519"
+				info.Bits = 256
+			}
+			info.raw = key
+			return info, nil
 		case ed25519.PrivateKey:
 			info.KeyType = "Ed25519"
 			info.Bits = 256
@@ -383,53 +394,71 @@ func parseKey(der []byte, filename string, encoding string, pqcTypes []string) (
 		}
 	}
 
-	pqcOID := extractPKCS8AlgorithmOID(der)
-	if pqcOID == "" {
-		pqcOID = detectPQCOIDFromError(err.Error())
+	oid := extractPKCS8AlgorithmOID(der)
+	pqcType := detectPQCFromOID(oid)
+	if pqcType == "" {
+		pqcType = detectPQCOIDFromError(err.Error())
 	}
-	if pqcOID != "" {
-		pqcType := detectPQCFromOID(pqcOID)
-		if pqcType == "" {
-			pqcType = pqcOID
-		}
-		info.IsQuantumSafe = true
+	if pqcType != "" {
 		info.Algorithm = "PKCS#8"
-		info.Bits = getPQCBits(pqcType)
-		if strings.HasPrefix(pqcType, "ML-DSA") {
-			info.KeyType = "ML-DSA"
-		} else if strings.HasPrefix(pqcType, "ML-KEM") {
-			info.KeyType = "ML-KEM"
-		} else if strings.HasPrefix(pqcType, "SLH-DSA") {
-			info.KeyType = "SLH-DSA"
-		} else if strings.HasPrefix(pqcType, "FALCON") {
-			info.KeyType = "FALCON"
+		applyPQCType(info, pqcType, false)
+		return info, nil
+	}
+
+	if keyType, bits, algorithm := classicalKeyFromOID(oid); keyType != "" {
+		info.KeyType = keyType
+		info.Bits = bits
+		info.Algorithm = algorithm
+		return info, nil
+	}
+
+	if len(pqcTypes) > 0 {
+		for _, pqc := range pqcTypes {
+			applyPQCType(info, pqc, true)
 		}
 		return info, nil
 	}
 
-	info.KeyType = fmt.Sprintf("%T", pkcs8Key)
-	info.Algorithm = "Unknown"
-	for _, pqc := range pqcTypes {
-		info.IsQuantumSafe = true
-		info.Bits = getPQCBits(pqc)
-		if strings.HasPrefix(pqc, "ML-DSA") {
-			info.KeyType = "ML-DSA"
-			info.Algorithm = "ML-DSA"
-		} else if strings.HasPrefix(pqc, "ML-KEM") {
-			info.KeyType = "ML-KEM"
-			info.Algorithm = "ML-KEM"
-		} else if strings.HasPrefix(pqc, "SLH-DSA") {
-			info.KeyType = "SLH-DSA"
-			info.Algorithm = "SLH-DSA"
-		} else if strings.HasPrefix(pqc, "FALCON") {
-			info.KeyType = "FALCON"
-			info.Algorithm = "FALCON"
-		}
+	return nil, fmt.Errorf("unrecognized private key format in %s", filename)
+}
+
+func applyPQCType(info *KeyInfo, pqcType string, setAlgorithm bool) {
+	info.IsQuantumSafe = true
+	info.Bits = getPQCBits(pqcType)
+	var family string
+	switch {
+	case strings.HasPrefix(pqcType, "ML-DSA"):
+		family = "ML-DSA"
+	case strings.HasPrefix(pqcType, "ML-KEM"):
+		family = "ML-KEM"
+	case strings.HasPrefix(pqcType, "SLH-DSA"):
+		family = "SLH-DSA"
+	case strings.HasPrefix(pqcType, "FALCON"):
+		family = "FALCON"
+	default:
+		return
 	}
-	if info.KeyType == "<nil>" && len(pqcTypes) > 0 {
-		info.IsQuantumSafe = true
+	info.KeyType = family
+	if setAlgorithm {
+		info.Algorithm = family
 	}
-	return info, nil
+}
+
+// classicalKeyFromOID identifies non post-quantum PKCS#8 algorithms that the
+// standard library cannot parse, so they are not mistaken for PQC keys.
+func classicalKeyFromOID(oid string) (keyType string, bits int, algorithm string) {
+	switch oid {
+	case "1.3.101.110":
+		return "X25519", 256, "ECDH"
+	case "1.3.101.111":
+		return "X448", 448, "ECDH"
+	case "1.3.101.112":
+		return "Ed25519", 256, "EdDSA"
+	case "1.3.101.113":
+		return "Ed448", 448, "EdDSA"
+	default:
+		return "", 0, ""
+	}
 }
 
 func (k *KeyInfo) evaluateWeakness() {

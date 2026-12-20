@@ -3,10 +3,12 @@ package certificate
 import (
 	"bytes"
 	"crypto/x509"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"golang.org/x/crypto/ocsp"
@@ -53,14 +55,23 @@ func (c *CertificateInfo) Verify(opts VerifyOptions) error {
 		return err
 	}
 
+	if !opts.CheckCRL && !opts.CheckOCSP {
+		return nil
+	}
+
+	issuer, err := issuerFromChains(chains)
+	if err != nil {
+		return err
+	}
+
 	if opts.CheckCRL {
-		if err := c.checkCRL(); err != nil {
+		if err := c.checkCRL(issuer); err != nil {
 			return err
 		}
 	}
 
-	if opts.CheckOCSP && len(chains) > 0 && len(chains[0]) > 1 {
-		if err := c.checkOCSP(chains[0][1]); err != nil {
+	if opts.CheckOCSP {
+		if err := c.checkOCSP(issuer); err != nil {
 			return err
 		}
 	}
@@ -68,27 +79,52 @@ func (c *CertificateInfo) Verify(opts VerifyOptions) error {
 	return nil
 }
 
-func (c *CertificateInfo) checkCRL() error {
+const maxRevocationResponseSize = 32 << 20
+
+var revocationClient = &http.Client{Timeout: 30 * time.Second}
+
+func issuerFromChains(chains [][]*x509.Certificate) (*x509.Certificate, error) {
+	if len(chains) == 0 || len(chains[0]) < 2 {
+		return nil, fmt.Errorf("cannot check revocation: certificate has no issuer in the verified chain (it is a trust anchor)")
+	}
+	return chains[0][1], nil
+}
+
+func (c *CertificateInfo) checkCRL(issuer *x509.Certificate) error {
 	if len(c.CRLDistributionPoints) == 0 {
 		return fmt.Errorf("no CRL distribution points available")
 	}
 
-	for _, url := range c.CRLDistributionPoints {
-		crl, err := fetchCRL(url)
-		if err != nil {
-			return fmt.Errorf("failed to fetch CRL from %s: %w", url, err)
+	checked := 0
+	for _, crlURL := range c.CRLDistributionPoints {
+		if !strings.HasPrefix(crlURL, "http://") && !strings.HasPrefix(crlURL, "https://") {
+			continue
 		}
 
-		if time.Now().After(crl.NextUpdate) {
-			return fmt.Errorf("CRL from %s is expired", url)
+		crl, err := fetchCRL(crlURL)
+		if err != nil {
+			return fmt.Errorf("failed to fetch CRL from %s: %w", crlURL, err)
+		}
+
+		if err := crl.CheckSignatureFrom(issuer); err != nil {
+			return fmt.Errorf("CRL from %s has an invalid signature: %w", crlURL, err)
+		}
+
+		if !crl.NextUpdate.IsZero() && time.Now().After(crl.NextUpdate) {
+			return fmt.Errorf("CRL from %s is expired", crlURL)
 		}
 
 		serial := c.x509Certificate.SerialNumber
 		for _, revoked := range crl.RevokedCertificateEntries {
 			if revoked.SerialNumber.Cmp(serial) == 0 {
-				return fmt.Errorf("certificate was revoked by CRL %s", url)
+				return fmt.Errorf("certificate was revoked by CRL %s", crlURL)
 			}
 		}
+		checked++
+	}
+
+	if checked == 0 {
+		return fmt.Errorf("no supported (HTTP/HTTPS) CRL distribution points available")
 	}
 
 	return nil
@@ -104,15 +140,28 @@ func (c *CertificateInfo) checkOCSP(issuer *x509.Certificate) error {
 		return fmt.Errorf("failed to create OCSP request: %w", err)
 	}
 
+	var errs []error
 	for _, server := range c.OCSPServers {
 		resp, err := postOCSP(server, req)
 		if err != nil {
-			return fmt.Errorf("OCSP request to %s failed: %w", server, err)
+			errs = append(errs, fmt.Errorf("OCSP request to %s failed: %w", server, err))
+			continue
 		}
 
-		parsed, err := ocsp.ParseResponse(resp, issuer)
+		parsed, err := ocsp.ParseResponseForCert(resp, c.x509Certificate, issuer)
 		if err != nil {
-			return fmt.Errorf("failed to parse OCSP response from %s: %w", server, err)
+			errs = append(errs, fmt.Errorf("failed to parse OCSP response from %s: %w", server, err))
+			continue
+		}
+
+		now := time.Now()
+		if parsed.ThisUpdate.After(now) {
+			errs = append(errs, fmt.Errorf("OCSP response from %s is not yet valid", server))
+			continue
+		}
+		if !parsed.NextUpdate.IsZero() && now.After(parsed.NextUpdate) {
+			errs = append(errs, fmt.Errorf("OCSP response from %s is stale", server))
+			continue
 		}
 
 		switch parsed.Status {
@@ -127,12 +176,11 @@ func (c *CertificateInfo) checkOCSP(issuer *x509.Certificate) error {
 		}
 	}
 
-	return fmt.Errorf("no valid OCSP response received")
+	return fmt.Errorf("no valid OCSP response received: %w", errors.Join(errs...))
 }
 
 func postOCSP(url string, req []byte) ([]byte, error) {
-	client := &http.Client{Timeout: 30 * time.Second}
-	resp, err := client.Post(url, "application/ocsp-request", bytes.NewReader(req))
+	resp, err := revocationClient.Post(url, "application/ocsp-request", bytes.NewReader(req))
 	if err != nil {
 		return nil, err
 	}
@@ -142,12 +190,11 @@ func postOCSP(url string, req []byte) ([]byte, error) {
 		return nil, fmt.Errorf("HTTP %d", resp.StatusCode)
 	}
 
-	return io.ReadAll(resp.Body)
+	return io.ReadAll(io.LimitReader(resp.Body, maxRevocationResponseSize))
 }
 
 func fetchCRL(url string) (*x509.RevocationList, error) {
-	client := &http.Client{Timeout: 30 * time.Second}
-	resp, err := client.Get(url)
+	resp, err := revocationClient.Get(url)
 	if err != nil {
 		return nil, err
 	}
@@ -157,7 +204,7 @@ func fetchCRL(url string) (*x509.RevocationList, error) {
 		return nil, fmt.Errorf("HTTP %d", resp.StatusCode)
 	}
 
-	data, err := io.ReadAll(resp.Body)
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxRevocationResponseSize))
 	if err != nil {
 		return nil, err
 	}

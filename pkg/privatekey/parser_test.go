@@ -200,39 +200,60 @@ func TestParseChainKeys(t *testing.T) {
 	assert.Equal(t, 4096, intermediateKey.Bits, "expected 4096 bits for intermediate CA")
 }
 
-func TestParsePrivateKeyEdgeCases(t *testing.T) {
+func TestParsePrivateKey_InvalidInput(t *testing.T) {
 	tests := []struct {
-		name        string
-		content     string
-		expectedErr bool
+		name    string
+		content []byte
 	}{
-		{
-			name:        "empty file - returns unknown type",
-			content:     "",
-			expectedErr: false,
-		},
-		{
-			name:        "garbage data - returns unknown type",
-			content:     "this is not a private key",
-			expectedErr: false,
-		},
+		{name: "empty file", content: []byte("")},
+		{name: "garbage text", content: []byte("this is not a private key")},
+		{name: "openssl serial file", content: []byte("3A1F7C2E9B0D4C5A\n")},
+		{name: "PEM private key block with garbage", content: []byte("-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n")},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			tmpFile := filepath.Join(t.TempDir(), "test.key")
-			err := os.WriteFile(tmpFile, []byte(tt.content), 0644)
-			require.NoError(t, err)
+			require.NoError(t, os.WriteFile(tmpFile, tt.content, 0600))
 
 			key, err := ParsePrivateKey(tmpFile)
-			if tt.expectedErr {
-				assert.Error(t, err)
-			} else {
-				assert.NoError(t, err)
-				assert.NotNil(t, key)
-				assert.Contains(t, key.KeyType, "nil")
-			}
+			assert.Error(t, err)
+			assert.Nil(t, key)
 		})
+	}
+}
+
+func TestParsePrivateKey_ClassicalNotQuantumSafe(t *testing.T) {
+	tests := []struct {
+		name         string
+		keyPath      string
+		expectedType string
+		expectedBits int
+	}{
+		{"Ed448 CA", "traditional/ecdsa/ca-ed448.key", "Ed448", 448},
+		{"Ed448 server", "traditional/ecdsa/server-ed448.key", "Ed448", 448},
+		{"Ed25519 server", "traditional/ecdsa/server-ed25519.key", "Ed25519", 256},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			key, err := ParsePrivateKey(getTestKeyPath(tt.keyPath))
+			require.NoError(t, err)
+			assert.Equal(t, tt.expectedType, key.KeyType)
+			assert.Equal(t, tt.expectedBits, key.Bits)
+			assert.False(t, key.IsQuantumSafe, "classical key must not be reported as quantum safe")
+		})
+	}
+}
+
+func TestSummarizeDirectory_SkipsNonKeyFiles(t *testing.T) {
+	summaries, err := SummarizeDirectory(getTestKeyPath("traditional/ecdsa"))
+	require.NoError(t, err)
+	require.NotEmpty(t, summaries)
+	for _, s := range summaries {
+		assert.NotContains(t, s.Filename, ".srl")
+		assert.NotContains(t, s.KeyType, "nil")
+		assert.False(t, s.IsQuantumSafe, "%s reported as quantum safe", s.Filename)
 	}
 }
 

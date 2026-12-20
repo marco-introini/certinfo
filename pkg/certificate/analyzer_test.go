@@ -19,6 +19,10 @@ func TestCertificateInfoStatus(t *testing.T) {
 		{name: "valid", notAfter: time.Now().Add(90 * 24 * time.Hour), expected: "valid"},
 		{name: "expiring soon", notAfter: time.Now().Add(7 * 24 * time.Hour), expected: "expiring soon"},
 		{name: "expired", notAfter: time.Now().Add(-48 * time.Hour), expected: "expired"},
+		{name: "expired less than a day ago", notAfter: time.Now().Add(-time.Hour), expected: "expired"},
+		{name: "expires within the hour", notAfter: time.Now().Add(time.Hour), expected: "expiring soon"},
+		{name: "expires in 29 days", notAfter: time.Now().AddDate(0, 0, 29), expected: "expiring soon"},
+		{name: "expires in 31 days", notAfter: time.Now().AddDate(0, 0, 31), expected: "valid"},
 	}
 
 	for _, tt := range tests {
