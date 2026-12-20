@@ -42,7 +42,7 @@ Lista dei problemi emersi dalla revisione del 2026-12-19 e non ancora risolti.
   - `pkg/jks/parser.go`: con password vuota, qualsiasi errore (anche un file corrotto) diventa `ErrPasswordRequired`.
   - `pkg/jks/parser.go`: le chiavi con password diversa da quella dello store vengono saltate senza avviso (`continue`); segnalarlo nell'output.
 
-- [ ] **11 – Tipo chiave Ed25519/Ed448 nei certificati** (`pkg/certificate/parser.go`, `getKeyBitsAndType`)
+- [x] **11 – Tipo chiave Ed25519/Ed448 nei certificati** (`pkg/certificate/parser.go`, `getKeyBitsAndType`)
   - Manca `case ed25519.PublicKey`: il KeyType risulta `ed25519.PublicKey` con Bits 0. Ed448 non viene riconosciuto (si può usare l'OID dalla `SubjectPublicKeyInfo`).
 
 - [ ] **12 – Colori ANSI anche quando l'output va in una pipe o in un file** (`pkg/utils/output.go`, `init()`)

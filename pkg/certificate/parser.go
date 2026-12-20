@@ -2,9 +2,11 @@ package certificate
 
 import (
 	"crypto/ecdsa"
+	"crypto/ed25519"
 	"crypto/elliptic"
 	"crypto/rsa"
 	"crypto/x509"
+	"crypto/x509/pkix"
 	"encoding/asn1"
 	"encoding/hex"
 	"fmt"
@@ -48,8 +50,58 @@ type CertificateInfo struct {
 	x509Certificate       *x509.Certificate `json:"-"`
 }
 
+// Algorithms the standard library parses as unknown, identified by OID.
+var unsupportedAlgorithmOIDs = map[string]struct {
+	name string
+	bits int
+}{
+	"1.3.101.110": {"X25519", 256},
+	"1.3.101.111": {"X448", 448},
+	"1.3.101.112": {"Ed25519", 256},
+	"1.3.101.113": {"Ed448", 448},
+}
+
+func getCertificateKeyBitsAndType(cert *x509.Certificate) (string, int) {
+	if cert.PublicKey == nil {
+		var spki struct {
+			Algorithm pkix.AlgorithmIdentifier
+			PublicKey asn1.BitString
+		}
+		if _, err := asn1.Unmarshal(cert.RawSubjectPublicKeyInfo, &spki); err == nil {
+			oid := spki.Algorithm.Algorithm.String()
+			if alg, ok := unsupportedAlgorithmOIDs[oid]; ok {
+				return alg.name, alg.bits
+			}
+			return oid, 0
+		}
+		return "Unknown", 0
+	}
+	return getKeyBitsAndType(cert.PublicKey)
+}
+
+func getSignatureAlgorithmName(cert *x509.Certificate) string {
+	if cert.SignatureAlgorithm != x509.UnknownSignatureAlgorithm {
+		return cert.SignatureAlgorithm.String()
+	}
+	var raw struct {
+		TBSCertificate     asn1.RawValue
+		SignatureAlgorithm pkix.AlgorithmIdentifier
+		SignatureValue     asn1.BitString
+	}
+	if _, err := asn1.Unmarshal(cert.Raw, &raw); err != nil {
+		return "Unknown"
+	}
+	oid := raw.SignatureAlgorithm.Algorithm.String()
+	if alg, ok := unsupportedAlgorithmOIDs[oid]; ok {
+		return alg.name
+	}
+	return oid
+}
+
 func getKeyBitsAndType(pub any) (string, int) {
 	switch key := pub.(type) {
+	case ed25519.PublicKey:
+		return "Ed25519", 256
 	case *rsa.PublicKey:
 		return "RSA", key.N.BitLen()
 	case *ecdsa.PublicKey:
@@ -237,7 +289,7 @@ func parseCertificateData(data []byte, filePath string) (*CertificateInfo, error
 		encoding = "DER"
 	}
 
-	algoName := cert.SignatureAlgorithm.String()
+	algoName := getSignatureAlgorithmName(cert)
 
 	isQuantumSafe := isPQCSignatureAlgorithmByName(algoName)
 	pqcTypes := getPQCTypesFromAlgorithmName(algoName)
@@ -301,7 +353,7 @@ func parseCertificateData(data []byte, filePath string) (*CertificateInfo, error
 		PublicKey:             cert.PublicKey,
 		x509Certificate:       cert,
 	}
-	info.KeyType, info.Bits = getKeyBitsAndType(cert.PublicKey)
+	info.KeyType, info.Bits = getCertificateKeyBitsAndType(cert)
 
 	info.SANs = append(info.SANs, cert.DNSNames...)
 	for _, ip := range cert.IPAddresses {
