@@ -178,7 +178,14 @@ cd "${CERT_DIR}/expired"
 openssl genrsa -out expired.key 2048
 openssl req -new -key expired.key -out expired.csr \
     -subj "/CN=Expired Cert/O=Test/C=IT"
-openssl x509 -req -days 0 -in expired.csr \
+# OpenSSL >= 3.4 rejects "-days 0" and offers explicit validity dates instead;
+# older versions and LibreSSL only support "-days 0".
+if openssl x509 -help 2>&1 | grep -q -- '-not_after'; then
+    EXPIRED_VALIDITY=(-not_before 20200101000000Z -not_after 20210101000000Z)
+else
+    EXPIRED_VALIDITY=(-days 0)
+fi
+openssl x509 -req "${EXPIRED_VALIDITY[@]}" -in expired.csr \
     -CA "${CERT_DIR}/traditional/rsa/ca-rsa2048.crt" \
     -CAkey "${CERT_DIR}/traditional/rsa/ca-rsa2048.key" \
     -CAcreateserial -out expired.crt
